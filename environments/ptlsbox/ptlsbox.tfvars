@@ -11,6 +11,10 @@ cosmos_databases = {
   jenkins = {
     name = "jenkins"
     containers = {
+      "test-results-pilot" = {
+        partition_key_path = "/_partitionKey"
+        default_ttl        = 604800 # 7 days
+      }
       "cve-reports" = {
         partition_key_path = "/build/git_url"
       }
@@ -24,7 +28,7 @@ cosmos_databases = {
       }
       "github-app-rate-limits" = {
         partition_key_path = "/credential_id"
-        ignore_default_ttl = true   # optional, defaults to false
+        ignore_default_ttl = true # optional, defaults to false
       }
     }
   }
@@ -44,7 +48,7 @@ cosmos_databases = {
       }
       "github-app-rate-limits" = {
         partition_key_path = "/credential_id"
-        ignore_default_ttl = true   # optional, defaults to false
+        ignore_default_ttl = true # optional, defaults to false
       }
     }
   }

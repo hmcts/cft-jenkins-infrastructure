@@ -57,8 +57,20 @@ variable "cosmos_databases" {
     containers = map(object({
       partition_key_path = string
       ignore_default_ttl = optional(bool, false)
+      default_ttl        = optional(number)
     }))
   }))
+  validation {
+    condition = alltrue(flatten([
+      for db in values(var.cosmos_databases) : [
+        for container in values(db.containers) : container.default_ttl == null ? true : (
+          !container.ignore_default_ttl && container.default_ttl >= 1 &&
+          container.default_ttl <= 2147483647 && floor(container.default_ttl) == container.default_ttl
+        )
+      ]
+    ]))
+    error_message = "A managed default_ttl must be a positive whole number of seconds up to 2147483647 and cannot be combined with ignore_default_ttl."
+  }
 }
 
 variable "max_throughput" {

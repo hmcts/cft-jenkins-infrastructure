@@ -10,7 +10,7 @@ locals {
           name               = container_name
           database_key       = db_key
           partition_key_path = container.partition_key_path
-          ignore_default_ttl = try(container.ignore_default_ttl, false)
+          default_ttl        = container.default_ttl
         }
       }
     ]...
@@ -88,7 +88,7 @@ resource "azurerm_cosmosdb_sql_database" "databases" {
 
 resource "azurerm_cosmosdb_sql_container" "containers" {
   provider = azurerm.cosmosdb
-  for_each = local.cosmos_containers
+  for_each = { for key, container in local.cosmos_containers : key => container if container.default_ttl == null }
 
   name                  = each.value.name
   resource_group_name   = azurerm_resource_group.rg.name
@@ -110,6 +110,31 @@ resource "azurerm_cosmosdb_sql_container" "containers" {
 
   lifecycle {
     ignore_changes = [default_ttl]
+  }
+}
+
+# Existing containers ignore TTL drift. Switching an existing container's policy requires a state move.
+resource "azurerm_cosmosdb_sql_container" "ttl_managed" {
+  provider = azurerm.cosmosdb
+  for_each = { for key, container in local.cosmos_containers : key => container if container.default_ttl != null }
+
+  name                  = each.value.name
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmosdb.name
+  database_name         = azurerm_cosmosdb_sql_database.databases[each.value.database_key].name
+  partition_key_paths   = [each.value.partition_key_path]
+  partition_key_version = 2
+  default_ttl           = each.value.default_ttl
+
+  autoscale_settings {
+    max_throughput = var.max_throughput
+  }
+
+  indexing_policy {
+    indexing_mode = "consistent"
+    included_path {
+      path = "/*"
+    }
   }
 }
 
